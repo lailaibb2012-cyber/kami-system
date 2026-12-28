@@ -47,13 +47,12 @@ async function checkAuth(req) {
   return !!uid;
 }
 
-export default async function handler(req) {
+async function handler(req) {
   const url = new URL(req.url, 'http://localhost');
   const action = url.searchParams.get('action') || '';
 
   // CORS 预检
-  if (req.method === 'OPTIONS') {
-    return new Response(null, { status: 204, headers: {
+  if (req.method === 'OPTIONS') {    return new Response(null, { status: 204, headers: {
       'Access-Control-Allow-Origin': '*',
       'Access-Control-Allow-Methods': 'GET,POST,OPTIONS',
       'Access-Control-Allow-Headers': 'Content-Type',
@@ -167,5 +166,9 @@ export default async function handler(req) {
     return json(500, { error: e.message || '服务器错误' });
   }
 }
+
+export const GET = handler;
+export const POST = handler;
+export const OPTIONS = handler;
 
 export const config = { runtime: 'nodejs' };
