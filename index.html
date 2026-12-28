@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>卡密系统 · 卡网</title>
+<style>
+  :root {
+    --bg: #0f1117; --panel: #1a1d27; --panel2: #222634; --line: #2e3345;
+    --txt: #e8eaf0; --sub: #9aa1b5; --accent: #4f7cff; --accent2: #6c5ce7;
+    --ok: #2ecc71; --warn: #f39c12; --err: #e74c3c;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: var(--bg); color: var(--txt); min-height: 100vh;
+    background-image: radial-gradient(circle at 20% 0%, #1c2140 0%, transparent 50%),
+                      radial-gradient(circle at 80% 100%, #2a1a3a 0%, transparent 50%);
+  }
+  .wrap { max-width: 960px; margin: 0 auto; padding: 24px 16px 60px; }
+  header { display: flex; align-items: center; justify-content: space-between; padding: 16px 0 24px; }
+  .logo { font-size: 22px; font-weight: 700; letter-spacing: 1px; }
+  .logo span { color: var(--accent); }
+  .badge { font-size: 12px; color: var(--sub); background: var(--panel2); padding: 4px 10px; border-radius: 20px; }
+  .tabs { display: flex; gap: 8px; margin-bottom: 20px; flex-wrap: wrap; }
+  .tab { padding: 10px 18px; border-radius: 10px; cursor: pointer; background: var(--panel); color: var(--sub); border: 1px solid var(--line); font-size: 14px; transition: .2s; }
+  .tab:hover { color: var(--txt); }
+  .tab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 24px; margin-bottom: 16px; }
+  .card h2 { font-size: 17px; margin-bottom: 16px; }
+  .card h2 small { color: var(--sub); font-weight: 400; font-size: 12px; margin-left: 8px; }
+  input, select, textarea {
+    width: 100%; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--line);
+    background: var(--panel2); color: var(--txt); font-size: 14px; outline: none; transition: .2s;
+  }
+  input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+  label { display: block; font-size: 13px; color: var(--sub); margin: 12px 0 6px; }
+  .row { display: flex; gap: 12px; flex-wrap: wrap; }
+  .row > div { flex: 1; min-width: 140px; }
+  .btn {
+    display: inline-block; padding: 12px 22px; border-radius: 10px; border: none; cursor: pointer;
+    font-size: 14px; font-weight: 600; background: var(--accent); color: #fff; transition: .2s;
+  }
+  .btn:hover { filter: brightness(1.1); }
+  .btn.ghost { background: var(--panel2); color: var(--txt); border: 1px solid var(--line); }
+  .btn.danger { background: var(--err); }
+  .btn.sm { padding: 6px 12px; font-size: 12px; }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+  .msg { padding: 12px 16px; border-radius: 10px; margin: 12px 0; font-size: 14px; display: none; }
+  .msg.show { display: block; }
+  .msg.ok { background: rgba(46,204,113,.15); color: var(--ok); border: 1px solid rgba(46,204,113,.3); }
+  .msg.err { background: rgba(231,76,60,.15); color: var(--err); border: 1px solid rgba(231,76,60,.3); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--line); }
+  th { color: var(--sub); font-weight: 500; }
+  .key { font-family: monospace; color: var(--accent2); word-break: break-all; }
+  .tag { display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 11px; }
+  .tag.unused { background: rgba(46,204,113,.15); color: var(--ok); }
+  .tag.used { background: rgba(79,124,255,.15); color: var(--accent); }
+  .tag.disabled { background: rgba(231,76,60,.15); color: var(--err); }
+  .tag.expired { background: rgba(243,156,18,.15); color: var(--warn); }
+  .hidden { display: none !important; }
+  .mono { font-family: monospace; }
+  .muted { color: var(--sub); font-size: 12px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+  .stat { background: var(--panel2); border-radius: 12px; padding: 16px; }
+  .stat .num { font-size: 26px; font-weight: 700; }
+  .stat .lbl { color: var(--sub); font-size: 12px; margin-top: 4px; }
+  .copy-btn { cursor: pointer; color: var(--accent); font-size: 12px; margin-left: 6px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">卡密<span>系统</span></div>
+    <div class="badge" id="statusBadge">连接中…</div>
+  </header>
+
+  <div class="tabs">
+    <div class="tab active" data-tab="verify">卡密验证</div>
+    <div class="tab" data-tab="admin">管理后台</div>
+  </div>
+
+  <!-- 卡密验证 -->
+  <div id="tab-verify">
+    <div class="card">
+      <h2>卡密验证 <small>输入卡密查询状态 / 激活</small></h2>
+      <label>卡密</label>
+      <input id="verifyKey" placeholder="例如 KM-XXXXXX-XXXXXX-XXXXXX-XXXXXX" autocomplete="off">
+      <label>设备标识（激活时必填）</label>
+      <input id="verifyDevice" placeholder="例如设备唯一 ID / 机器码" autocomplete="off">
+      <div style="margin-top:16px; display:flex; gap:10px;">
+        <button class="btn" onclick="doVerify()">查询状态</button>
+        <button class="btn ghost" onclick="doActivate()">激活卡密</button>
+      </div>
+      <div class="msg" id="verifyMsg"></div>
+      <div id="verifyResult" class="hidden" style="margin-top:12px;"></div>
+    </div>
+  </div>
+
+  <!-- 管理后台 -->
+  <div id="tab-admin" class="hidden">
+    <div class="card" id="loginCard">
+      <h2>管理员登录</h2>
+      <label>管理密码</label>
+      <input id="adminPwd" type="password" placeholder="输入管理密码">
+      <div style="margin-top:16px;">
+        <button class="btn" onclick="doLogin()">登录</button>
+      </div>
+      <div class="msg" id="loginMsg"></div>
+    </div>
+
+    <div id="adminPanel" class="hidden">
+      <div class="card">
+        <h2>生成卡密</h2>
+        <div class="row">
+          <div><label>数量</label><input id="genQty" type="number" value="10" min="1" max="500"></div>
+          <div><label>有效期（天）</label><input id="genDays" type="number" value="30" min="1"></div>
+          <div><label>备注</label><input id="genNote" placeholder="可选"></div>
+        </div>
+        <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
+          <input type="checkbox" id="genBind" style="width:auto;"> 绑定设备（一卡一机）
+        </label>
+        <div style="margin-top:16px;">
+          <button class="btn" onclick="doGenerate()">生成卡密</button>
+        </div>
+        <div class="msg" id="genMsg"></div>
+        <div id="genResult" class="hidden" style="margin-top:12px;"></div>
+      </div>
+
+      <div class="card">
+        <h2>卡密列表 <small id="listCount"></small></h2>
+        <div class="grid" id="stats" style="margin-bottom:16px;"></div>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead><tr><th>卡密</th><th>天数</th><th>状态</th><th>设备</th><th>备注</th><th>操作</th></tr></thead>
+            <tbody id="keyTable"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const API = '/api/kami';
+let session = false;
+
+function $(id){ return document.getElementById(id); }
+function showMsg(id, text, type){ const m = $(id); m.textContent = text; m.className = 'msg show ' + type; }
+function hideMsg(id){ $(id).className = 'msg'; }
+
+async function api(action, body, method='POST'){
+  const url = API + '?action=' + action;
+  const opt = { method, headers: { 'Content-Type': 'application/json' } };
+  if (body) opt.body = JSON.stringify(body);
+  const r = await fetch(url, opt);
+  const data = await r.json().catch(()=>({}));
+  return { status: r.status, data };
+}
+
+// 标签切换
+document.querySelectorAll('.tab').forEach(t => {
+  t.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
+    t.classList.add('active');
+    const tab = t.dataset.tab;
+    $('tab-verify').classList.toggle('hidden', tab !== 'verify');
+    $('tab-admin').classList.toggle('hidden', tab !== 'admin');
+    if (tab === 'admin' && session) loadList();
+  });
+});
+
+// 健康检查
+async function health(){
+  try {
+    const { status, data } = await api('health', null, 'GET');
+    if (status === 200 && data.ok) {
+      $('statusBadge').textContent = '在线 · ' + data.total + ' 张卡密';
+      $('statusBadge').style.color = '#2ecc71';
+    } else {
+      $('statusBadge').textContent = '服务异常';
+      $('statusBadge').style.color = '#e74c3c';
+    }
+  } catch(e) {
+    $('statusBadge').textContent = '连接失败';
+    $('statusBadge').style.color = '#e74c3c';
+  }
+}
+
+// 验证
+async function doVerify(){
+  const key = $('verifyKey').value.trim();
+  if (!key) { showMsg('verifyMsg', '请输入卡密', 'err'); return; }
+  const { status, data } = await api('verify', { key });
+  renderVerify(status, data);
+}
+
+async function doActivate(){
+  const key = $('verifyKey').value.trim();
+  const deviceId = $('verifyDevice').value.trim();
+  if (!key) { showMsg('verifyMsg', '请输入卡密', 'err'); return; }
+  if (!deviceId) { showMsg('verifyMsg', '请输入设备标识', 'err'); return; }
+  const { status, data } = await api('activate', { key, deviceId });
+  renderVerify(status, data);
+}
+
+function renderVerify(status, data){
+  const box = $('verifyResult');
+  box.classList.remove('hidden');
+  if (status === 200 && data.ok) {
+    showMsg('verifyMsg', '验证成功', 'ok');
+    const st = data.status;
+    let html = '';
+    if (st === 'unused') html = `<div class="tag unused">未激活</div><p class="muted" style="margin-top:8px;">有效期 ${data.days} 天，可激活使用</p>`;
+    else if (st === 'active') html = `<div class="tag used">已激活</div><p class="muted" style="margin-top:8px;">到期时间：${new Date(data.expireAt).toLocaleString()}</p>`;
+    else if (st === 'activated') html = `<div class="tag used">激活成功</div><p class="muted" style="margin-top:8px;">到期时间：${new Date(data.expireAt).toLocaleString()}</p>`;
+    box.innerHTML = html;
+  } else {
+    showMsg('verifyMsg', data.error || '验证失败', 'err');
+    box.innerHTML = '';
+  }
+}
+
+// 登录
+async function doLogin(){
+  const pwd = $('adminPwd').value;
+  if (!pwd) { showMsg('loginMsg', '请输入密码', 'err'); return; }
+  const { status, data } = await api('login', { password: pwd });
+  if (status === 200 && data.ok) {
+    session = true;
+    $('loginCard').classList.add('hidden');
+    $('adminPanel').classList.remove('hidden');
+    loadList();
+  } else {
+    showMsg('loginMsg', data.error || '登录失败', 'err');
+  }
+}
+
+// 生成
+async function doGenerate(){
+  const quantity = parseInt($('genQty').value) || 1;
+  const days = parseInt($('genDays').value) || 30;
+  const note = $('genNote').value.trim();
+  const bindDevice = $('genBind').checked;
+  const { status, data } = await api('generate', { quantity, days, note, bindDevice });
+  if (status === 201) {
+    showMsg('genMsg', `成功生成 ${data.length} 张卡密`, 'ok');
+    let html = '<div style="max-height:300px; overflow-y:auto; background:var(--panel2); border-radius:10px; padding:12px;">';
+    data.forEach(k => {
+      html += `<div style="display:flex; align-items:center; justify-content:space-between; padding:4px 0;">
+        <span class="key">${k.key}</span>
+        <span class="copy-btn" onclick="copyKey('${k.key}')">复制</span></div>`;
+    });
+    html += '</div>';
+    $('genResult').innerHTML = html;
+    $('genResult').classList.remove('hidden');
+    loadList();
+  } else {
+    showMsg('genMsg', data.error || '生成失败', 'err');
+  }
+}
+
+function copyKey(k){
+  navigator.clipboard.writeText(k).then(()=>{}).catch(()=>{});
+}
+
+// 列表
+async function loadList(){
+  const { status, data } = await api('list', null, 'GET');
+  if (status !== 200) { session = false; $('loginCard').classList.remove('hidden'); $('adminPanel').classList.add('hidden'); return; }
+  const keys = data || [];
+  $('listCount').textContent = `共 ${keys.length} 张`;
+  // 统计
+  const unused = keys.filter(k => !k.used && !k.disabled).length;
+  const used = keys.filter(k => k.used).length;
+  const disabled = keys.filter(k => k.disabled).length;
+  $('stats').innerHTML = `
+    <div class="stat"><div class="num">${keys.length}</div><div class="lbl">总数</div></div>
+    <div class="stat"><div class="num" style="color:#2ecc71">${unused}</div><div class="lbl">未激活</div></div>
+    <div class="stat"><div class="num" style="color:#4f7cff">${used}</div><div class="lbl">已激活</div></div>
+    <div class="stat"><div class="num" style="color:#e74c3c">${disabled}</div><div class="lbl">已禁用</div></div>`;
+  // 表格
+  let html = '';
+  keys.forEach(k => {
+    const expireAt = k.activatedAt + k.days * 86400000;
+    const expired = k.used && Date.now() > expireAt;
+    let tag = '';
+    if (k.disabled) tag = '<span class="tag disabled">已禁用</span>';
+    else if (expired) tag = '<span class="tag expired">已到期</span>';
+    else if (k.used) tag = '<span class="tag used">已激活</span>';
+    else tag = '<span class="tag unused">未激活</span>';
+    html += `<tr>
+      <td class="key">${k.key}</td>
+      <td>${k.days}天</td>
+      <td>${tag}</td>
+      <td class="mono muted">${k.deviceId ? k.deviceId.slice(0,12)+'…' : '—'}</td>
+      <td class="muted">${k.note || '—'}</td>
+      <td>
+        <button class="btn sm ghost" onclick="toggleKey('${k.id}', ${!k.disabled})">${k.disabled ? '启用' : '禁用'}</button>
+        <button class="btn sm danger" onclick="delKey('${k.id}')">删除</button>
+      </td>
+    </tr>`;
+  });
+  $('keyTable').innerHTML = html || '<tr><td colspan="6" class="muted" style="text-align:center; padding:24px;">暂无卡密</td></tr>';
+}
+
+async function toggleKey(id, disabled){
+  await api('disable', { id, disabled });
+  loadList();
+}
+async function delKey(id){
+  if (!confirm('确定删除这张卡密？')) return;
+  await api('delete', { id });
+  loadList();
+}
+
+health();
+</script>
+</body>
+</html>
