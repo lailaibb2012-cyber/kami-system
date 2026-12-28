@@ -32,6 +32,8 @@ async function getKeys() {
   const raw = await kv.hgetall(KEYS_KEY);
   const out = [];
   for (const [id, v] of Object.entries(raw || {})) {
+    // @vercel/kv 的 hgetall 已自动 JSON.parse 值，若已是对象则直接用
+    if (v && typeof v === 'object') { out.push(v); continue; }
     try { out.push(JSON.parse(v)); } catch { /* skip */ }
   }
   return out.sort((a, b) => b.createdAt - a.createdAt);
